@@ -36,7 +36,7 @@ func New(address, login, password string, headers map[string]string) (*Client, e
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return nil, fmt.Errorf("%q is not the address of an API: it starts with http:// or https:// and a host", address)
 	}
-	return &Client{base: u, login: login, password: password, headers: headers, http: &http.Client{Timeout: callTimeout}}, nil
+	return &Client{base: u, login: login, password: password, headers: headers, http: &http.Client{Timeout: callTimeout, CheckRedirect: noRedirect}}, nil
 }
 
 // Address is host as an address. Without a scheme it is https, as for every
@@ -175,3 +175,7 @@ func (c *Client) do(ctx context.Context, method string, path []string, query url
 	}
 	return nil
 }
+
+// noRedirect makes a redirect an answer like any other. To follow it could turn
+// a POST into a GET, and would take the headers of the connection elsewhere.
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
