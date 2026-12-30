@@ -103,3 +103,18 @@ func TestTakeAsksOnce(t *testing.T) {
 		t.Errorf("page %d after %d calls, %v; want an error after 2", page, asked.Load(), err)
 	}
 }
+
+func TestARedirectIsNotFollowed(t *testing.T) {
+	var reached atomic.Int64
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
+	defer other.Close()
+	server := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusFound))
+	defer server.Close()
+	c, err := New(server.URL, "u", "p", map[string]string{"X-Token": "secret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Do(t.Context(), http.MethodPost, []string{"jobs"}, nil, map[string]any{}, nil); !IsStatus(err, http.StatusFound) || reached.Load() != 0 {
+		t.Errorf("%v, and the other server got %d requests", err, reached.Load())
+	}
+}
